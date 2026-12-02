@@ -333,7 +333,7 @@ p {
 
 .study-panel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
   background: rgba(23, 28, 30, 0.88);
 }
@@ -355,6 +355,47 @@ p {
 .tab-button.active {
   border-color: var(--teal);
   background: #1d3a36;
+}
+
+.learning-progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px;
+  background: #141a1c;
+}
+
+.learning-progress div {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  background: #20272b;
+}
+
+.learning-progress span,
+.learning-progress strong {
+  display: block;
+}
+
+.learning-progress span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.learning-progress strong {
+  margin-top: 4px;
+  color: var(--teal-strong);
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.learning-progress button {
+  min-width: 86px;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 
 .tab-panel {
@@ -413,6 +454,19 @@ p {
   background: #20272b;
 }
 
+.structure-button.observed {
+  border-color: rgba(88, 199, 180, 0.7);
+  background: #1d3a36;
+}
+
+.structure-button.observed strong::after {
+  content: "관찰 완료";
+  float: right;
+  color: var(--teal-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .structure-button em {
   margin-top: 6px;
   color: #c7a96e;
@@ -450,6 +504,20 @@ p {
   padding: 0 12px;
   background: #20272b;
   text-align: left;
+}
+
+.quiz-option.selected {
+  border-color: var(--blue);
+}
+
+.quiz-option.correct {
+  border-color: rgba(88, 199, 180, 0.7);
+  background: #1d3a36;
+}
+
+.quiz-option.wrong {
+  border-color: rgba(238, 126, 115, 0.75);
+  background: #392424;
 }
 
 .quiz-feedback {
@@ -638,6 +706,14 @@ p {
 
   .tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .learning-progress {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .learning-progress button {
+    grid-column: 1 / -1;
   }
 
   .generator-actions {

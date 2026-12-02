@@ -24,6 +24,10 @@ const els = {
   quizQuestion: document.getElementById('quiz-question'),
   quizOptions: document.getElementById('quiz-options'),
   quizFeedback: document.getElementById('quiz-feedback'),
+  progressObserved: document.getElementById('progress-observed'),
+  progressMissions: document.getElementById('progress-missions'),
+  progressQuiz: document.getElementById('progress-quiz'),
+  nextAction: document.getElementById('next-action'),
   imageInput: document.getElementById('image-input'),
   imagePreview: document.getElementById('image-preview'),
   connectSplat: document.getElementById('connect-splat'),
@@ -48,6 +52,12 @@ let currentObjectUrl = null;
 let currentImageUrl = null;
 let currentContent = null;
 let studyContent = {};
+let learningState = {
+  observedStructures: new Set(),
+  completedMissions: new Set(),
+  quizAnswered: false,
+  quizCorrect: false,
+};
 let currentBounds = {
   size: new THREE.Vector3(1, 1, 1),
   maxSize: 1,
@@ -83,6 +93,74 @@ function getStudyContent(sceneInfo) {
 
   const foundKey = Object.keys(studyContent).find((key) => candidates.includes(normalizeKey(key)));
   return foundKey ? studyContent[foundKey] : studyContent.default;
+}
+
+function resetLearningState() {
+  learningState = {
+    observedStructures: new Set(),
+    completedMissions: new Set(),
+    quizAnswered: false,
+    quizCorrect: false,
+  };
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-button').forEach((item) => {
+    item.classList.toggle('active', item.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.tab-panel').forEach((item) => {
+    item.classList.toggle('active', item.dataset.panel === tabName);
+  });
+}
+
+function updateLearningProgress() {
+  const structureTotal = currentContent?.structures?.length || 0;
+  const missionTotal = currentContent?.missions?.length || 0;
+  const observedCount = Math.min(learningState.observedStructures.size, structureTotal);
+  const missionCount = Math.min(learningState.completedMissions.size, missionTotal);
+
+  els.progressObserved.textContent = `${observedCount}/${structureTotal}`;
+  els.progressMissions.textContent = `${missionCount}/${missionTotal}`;
+  els.progressQuiz.textContent = learningState.quizAnswered
+    ? (learningState.quizCorrect ? '정답' : '복습')
+    : '대기';
+
+  if (structureTotal > 0 && observedCount < structureTotal) {
+    els.nextAction.textContent = '다음 구조';
+  } else if (missionTotal > 0 && missionCount < missionTotal) {
+    els.nextAction.textContent = '미션 계속';
+  } else {
+    els.nextAction.textContent = learningState.quizAnswered ? '복습하기' : '퀴즈 풀기';
+  }
+}
+
+function handleNextAction() {
+  const structures = currentContent?.structures || [];
+  const missions = currentContent?.missions || [];
+  const nextStructureIndex = structures.findIndex((structure) => (
+    !learningState.observedStructures.has(normalizeKey(structure.name))
+  ));
+
+  if (nextStructureIndex >= 0) {
+    switchTab('guide');
+    const button = els.structures.querySelector(`[data-structure-index="${nextStructureIndex}"]`);
+    button?.click();
+    button?.focus();
+    return;
+  }
+
+  const nextMissionIndex = missions.findIndex((_, index) => !learningState.completedMissions.has(index));
+  if (nextMissionIndex >= 0) {
+    switchTab('mission');
+    const checkbox = els.missions.querySelector(`[data-mission-index="${nextMissionIndex}"] input`);
+    checkbox?.focus();
+    setStatus('관찰한 구조를 바탕으로 다음 미션을 체크해 보세요.');
+    return;
+  }
+
+  switchTab('quiz');
+  els.quizOptions.querySelector('button')?.focus();
+  setStatus('관찰과 미션을 마쳤습니다. 퀴즈로 이해도를 확인해 보세요.');
 }
 
 // Three.js 렌더러와 OrbitControls를 초기화합니다.
@@ -273,6 +351,7 @@ function renderSceneList() {
 // 학습 콘텐츠를 JS 코드와 분리해 모델이 추가되어도 UI 로직을 크게 수정하지 않도록 설계했습니다.
 function renderStudyPanel(content) {
   currentContent = content || studyContent.default;
+  resetLearningState();
   els.studySummary.textContent = currentContent.summary || '';
   els.objectives.innerHTML = '';
   els.structures.innerHTML = '';
@@ -287,10 +366,12 @@ function renderStudyPanel(content) {
     els.objectives.appendChild(li);
   });
 
-  (currentContent.structures || []).forEach((structure) => {
+  (currentContent.structures || []).forEach((structure, index) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'structure-button';
+    button.dataset.structureIndex = String(index);
+    button.dataset.structureKey = normalizeKey(structure.name);
     button.innerHTML = `
       <strong>${structure.name}</strong>
       <span>${structure.description}</span>
@@ -303,10 +384,19 @@ function renderStudyPanel(content) {
   (currentContent.missions || []).forEach((mission, index) => {
     const row = document.createElement('label');
     row.className = 'mission-item';
+    row.dataset.missionIndex = String(index);
     row.innerHTML = `
       <input type="checkbox" />
       <span><strong>${index + 1}. ${mission.title}</strong>${mission.instruction}</span>
     `;
+    row.querySelector('input').addEventListener('change', (event) => {
+      if (event.target.checked) {
+        learningState.completedMissions.add(index);
+      } else {
+        learningState.completedMissions.delete(index);
+      }
+      updateLearningProgress();
+    });
     els.missions.appendChild(row);
   });
 
@@ -327,6 +417,8 @@ function renderStudyPanel(content) {
     button.addEventListener('click', () => answerQuiz(index));
     els.quizOptions.appendChild(button);
   });
+
+  updateLearningProgress();
 }
 
 // 객관식 퀴즈의 정답 여부를 즉시 피드백합니다.
@@ -335,8 +427,16 @@ function answerQuiz(index) {
   const quiz = currentContent?.quiz;
   if (!quiz) return;
   const isCorrect = index === quiz.answer;
+  learningState.quizAnswered = true;
+  learningState.quizCorrect = isCorrect;
   els.quizFeedback.textContent = isCorrect ? `정답입니다. ${quiz.explanation}` : `다시 생각해 보세요. ${quiz.explanation}`;
   els.quizFeedback.className = `quiz-feedback ${isCorrect ? 'correct' : 'wrong'}`;
+  els.quizOptions.querySelectorAll('.quiz-option').forEach((button, optionIndex) => {
+    button.classList.toggle('selected', optionIndex === index);
+    button.classList.toggle('correct', optionIndex === quiz.answer);
+    button.classList.toggle('wrong', optionIndex === index && !isCorrect);
+  });
+  updateLearningProgress();
 }
 
 // 구조 하이라이트를 초기 상태로 되돌립니다.
@@ -360,6 +460,13 @@ function resetHighlights() {
 function highlightStructure(label) {
   if (!currentModel) return;
   resetHighlights();
+  const structureKey = normalizeKey(label);
+  learningState.observedStructures.add(structureKey);
+  els.structures.querySelectorAll('.structure-button').forEach((button) => {
+    button.classList.toggle('observed', button.dataset.structureKey === structureKey);
+  });
+  updateLearningProgress();
+
   const tokens = normalizeKey(label)
     .split(/[^a-z0-9가-힣]+/)
     .filter((token) => token.length > 1);
@@ -380,7 +487,7 @@ function highlightStructure(label) {
   });
 
   setStatus(highlighted > 0
-    ? `선택한 구조: ${label}`
+    ? `관찰 완료: ${label}. 모델에서 강조된 위치를 회전과 단면으로 확인해 보세요.`
     : `${label}: 회전, 확대, 단면 모드를 사용해 이 영역을 관찰해 보세요.`);
 }
 
@@ -537,6 +644,7 @@ function bindEvents() {
   });
 
   els.connectSplat?.addEventListener('click', connectTripoSplat);
+  els.nextAction?.addEventListener('click', handleNextAction);
 
   els.openSplat?.addEventListener('click', () => {
     window.open(TRIPOSPLAT_URL, '_blank', 'noopener,noreferrer');
@@ -567,10 +675,7 @@ function bindEvents() {
 
   document.querySelectorAll('.tab-button').forEach((button) => {
     button.addEventListener('click', () => {
-      document.querySelectorAll('.tab-button').forEach((item) => item.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach((item) => item.classList.remove('active'));
-      button.classList.add('active');
-      document.querySelector(`[data-panel="${button.dataset.tab}"]`)?.classList.add('active');
+      switchTab(button.dataset.tab);
     });
   });
 

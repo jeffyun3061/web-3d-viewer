@@ -95,6 +95,22 @@
           <button class="tab-button" type="button" data-tab="generate">2D 생성</button>
         </nav>
 
+        <section class="learning-progress" aria-label="학습 진행 상태">
+          <div>
+            <span>구조 관찰</span>
+            <strong id="progress-observed">0/0</strong>
+          </div>
+          <div>
+            <span>미션 완료</span>
+            <strong id="progress-missions">0/0</strong>
+          </div>
+          <div>
+            <span>퀴즈</span>
+            <strong id="progress-quiz">대기</strong>
+          </div>
+          <button id="next-action" class="ghost-button" type="button">다음 학습</button>
+        </section>
+
         <section class="tab-panel active" data-panel="guide">
           <div class="study-summary">
             <h2>학습 초점</h2>
@@ -178,6 +194,6 @@
     </section>
   </main>
 
-  <script type="module" src="/main.js?v=20260603-splat-1"></script>
+  <script type="module" src="/main.js?v=20260607-learning-1"></script>
 </body>
 </html>
